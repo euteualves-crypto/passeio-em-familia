@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Passeio em Família</title>
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="icon" href="icone.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Passeio">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#8ecdf5;font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;color:#173257}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  #hud{position:fixed;inset:0;pointer-events:none}
+  #hud[hidden]{display:none}
+  #topo{position:absolute;top:10px;left:10px;right:130px;background:#fff;border-radius:16px;padding:10px 14px;font-weight:700;font-size:18px}
+  #barra{height:10px;border-radius:5px;background:#dce6f0;margin-top:8px;overflow:hidden}
+  #barra i{display:block;height:100%;width:0;background:#2fae4e}
+  #mapa{position:absolute;top:10px;right:10px;width:110px;height:110px;border-radius:50%;border:4px solid #fff;background:#2b3a4a}
+  #aviso{position:absolute;left:10px;right:10px;top:132px;border-radius:16px;padding:12px;color:#fff;font-weight:700;font-size:18px;text-align:center}
+  #joy{position:absolute;left:50%;bottom:28px;width:150px;height:150px;margin-left:-75px;border-radius:50%;background:#ffffff66;border:4px solid #fff;pointer-events:auto;touch-action:none}
+  #pino{position:absolute;left:43px;top:43px;width:56px;height:56px;border-radius:50%;background:#fff;box-shadow:0 3px 8px #0004}
+  .tela{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#dff1ff;overflow:auto}
+  .tela[hidden]{display:none}
+  h1{font-size:30px} p{font-size:20px;line-height:1.35;max-width:340px}
+  .grande{font-size:76px;line-height:1.1}
+  button{font:700 22px inherit;font-family:inherit;border:0;border-radius:20px;padding:16px 20px;width:100%;max-width:320px;background:#fff;color:#173257;box-shadow:0 5px 0 #a9c6e0;cursor:pointer}
+  button.ir{background:#2fae4e;color:#fff;box-shadow:0 5px 0 #1d7534}
+  button:active{transform:translateY(3px)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="topo"><span id="placar"></span><div id="barra"><i></i></div></div>
+  <canvas id="mapa" width="220" height="220"></canvas>
+  <div id="aviso"></div>
+  <div id="joy"><div id="pino"></div></div>
+</div>
+<div class="tela" id="inicio">
+  <div class="grande">🐶🚒</div>
+  <h1>Passeio em Família</h1>
+  <p>Fique <b>perto da mamãe e do papai</b>. Juntos, vocês chegam ao restaurante!</p>
+  <p>Escolha o passeio:</p>
+  <button data-l="parque">🌳 Parque</button>
+  <button data-l="shopping">🛍️ Shopping</button>
+  <button data-l="praia">🏖️ Praia</button>
+</div>
+
+<div class="tela" id="comida" hidden>
+  <h1>Onde vamos comer?</h1>
+  <button data-r="Outback">🥩 Outback</button>
+  <button data-r="Madero">🍔 Madero</button>
+  <button data-r="Camarada Camarão">🦐 Camarada Camarão</button>
+</div>
+
+<div class="tela" id="regras" hidden>
+  <h1>Como jogar</h1>
+  <p>🕹️ Use a bola branca para andar. Para cima, você vai para a frente.</p>
+  <p>🟢 Dentro do círculo verde: muito bem!</p>
+  <p>🟡 Amarelo: volte para perto.</p>
+  <p>🔴 Longe: o passeio acaba.</p>
+  <button class="ir" id="comecar">Começar</button>
+</div>
+
+<div class="tela" id="vitoria" hidden>
+  <div class="grande">🎉🐶🏆</div>
+  <h1>Você conseguiu!</h1>
+  <p id="msgV"></p>
+  <div class="grande" id="premios" style="font-size:38px"></div>
+  <button class="ir" data-voltar>Passear de novo</button>
+</div>
+
+<div class="tela" id="fim" hidden style="background:#d9dde2">
+  <h1>O passeio acabou.</h1>
+  <p>Você ficou longe da mamãe e do papai.</p>
+  <p>Na próxima vez, fique <b>perto</b>. Você consegue.</p>
+  <button data-voltar>Tentar de novo</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const LUGARES={
+  parque:{chao:0x7cc45c,via:0xe8d6a8,predios:[0xf2a65a,0xe8748a,0x7fb3d5],arvores:.65},
+  shopping:{chao:0xc9c2d6,via:0xf1ecf6,predios:[0xff8a65,0x4db6ac,0xba68c8,0xffd54f],arvores:.15},
+  praia:{chao:0xf4dc9c,via:0xd9b97e,predios:[0xffffff,0x80deea,0xffab91],arvores:.55}
+};
+// caminho dos pais até o restaurante
+const ROTA=[[0,0],[0,-40],[30,-40],[30,-80],[0,-80],[0,-118]];
+const RUAS=[{x:0,z:-20},{x:30,z:-60},{x:0,z:-100}];   // ruas com carros e faixa
+const VERDE=7,AMARELO=12,ESPERA=7,VEL_PAIS=3.2,VEL_EU=5.6;
+const COMIDAS=['🍟','🍫','🍬','🥔'];
+const trechos=ROTA.slice(1).map((b,i)=>{const a=ROTA[i];return{a,b,len:Math.hypot(b[0]-a[0],b[1]-a[1])}});
+const TOTAL=trechos.reduce((n,t)=>n+t.len,0);
+function ponto(d){
+  for(const t of trechos){if(d<=t.len){const k=d/t.len,dx=(t.b[0]-t.a[0])/t.len,dz=(t.b[1]-t.a[1])/t.len;return{x:t.a[0]+(t.b[0]-t.a[0])*k,z:t.a[1]+(t.b[1]-t.a[1])*k,dx,dz}}d-=t.len}
+  const f=ROTA[ROTA.length-1];return{x:f[0],z:f[1],dx:0,dz:-1};
+}
+function distRota(x,z){let m=1e9;for(const {a,b} of trechos){const vx=b[0]-a[0],vz=b[1]-a[1],k=Math.max(0,Math.min(1,((x-a[0])*vx+(z-a[1])*vz)/(vx*vx+vz*vz)));m=Math.min(m,Math.hypot(x-a[0]-vx*k,z-a[1]-vz*k))}return m}
+
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));
+const camera=new THREE.PerspectiveCamera(62,1,.1,300);
+function medir(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+addEventListener('resize',medir);medir();
+
+let cena,s,lugar='parque',rest='Outback',jogando=false,antes=0,audio,joy={x:0,y:0},solidos=[];
+const mats={};
+const mat=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
+function peca(geo,cor,x,y,z,pai){const m=new THREE.Mesh(geo,mat(cor));m.position.set(x,y,z);(pai||cena).add(m);return m}
+const caixa=(w,h,d,cor,x,y,z,pai)=>peca(new THREE.BoxGeometry(w,h,d),cor,x,y,z,pai);
+const bola=(r,cor,x,y,z,pai)=>peca(new THREE.SphereGeometry(r,14,10),cor,x,y,z,pai);
+const cil=(r1,r2,h,cor,x,y,z,pai)=>peca(new THREE.CylinderGeometry(r1,r2,h,12),cor,x,y,z,pai);
+function placa(texto,w,h,tam,fundo){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  if(fundo){g.fillStyle=fundo;g.fillRect(0,0,w,h)}
+  g.font=`700 ${tam}px system-ui`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#173257';g.fillText(texto,w/2,h/2);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));sp.scale.set(w/64,h/64,1);return sp;
+}
+
+function pessoa(roupa,calca,cabelo,esc,longo){
+  const g=new THREE.Group(),pele=0xf1c09a;
+  const perna=x=>{const p=new THREE.Group();p.position.set(x,.8,0);cil(.14,.13,.8,calca,0,-.4,0,p);caixa(.26,.14,.4,0x333844,0,-.76,.06,p);g.add(p);return p};
+  const braco=x=>{const p=new THREE.Group();p.position.set(x,1.55,0);cil(.1,.09,.65,roupa,0,-.3,0,p);bola(.11,pele,0,-.68,0,p);g.add(p);return p};
+  g.membros=[perna(-.18),perna(.18),braco(.47),braco(-.47)];
+  cil(.3,.36,.85,roupa,0,1.22,0,g);bola(.36,pele,0,1.98,0,g);
+  bola(.38,cabelo,0,2.07,-.07,g).scale.set(1,.92,1);
+  if(longo)cil(.3,.34,.6,cabelo,0,1.75,-.2,g);
+  bola(.045,0x222222,-.12,1.99,.33,g);bola(.045,0x222222,.12,1.99,.33,g);
+  g.scale.setScalar(esc);g.passo=0;cena.add(g);return g;
+}
+function andar(g,v,dt){g.passo=v>.1?g.passo+dt*v*2.6:0;const a=Math.sin(g.passo)*.6;g.membros.forEach((m,i)=>m.rotation.x=(i===0||i===3)?a:-a)}
+function filhote(){
+  const g=new THREE.Group();
+  caixa(.4,.35,.7,0xb98150,0,.45,0,g);bola(.28,0xb98150,0,.8,.38,g);bola(.14,0xfff3e0,0,.73,.6,g);bola(.05,0x222222,0,.77,.73,g);
+  bola(.1,0x7a4f2c,-.25,.88,.35,g);bola(.1,0x7a4f2c,.25,.88,.35,g);
+  cil(.26,.26,.16,0xd32f2f,0,1.04,.36,g);caixa(.42,.08,.5,0xd32f2f,0,.66,-.02,g);
+  for(const [x,z] of [[-.15,.25],[.15,.25],[-.15,-.25],[.15,-.25]])cil(.07,.07,.3,0x7a4f2c,x,.15,z,g);
+  cena.add(g);return g;
+}
+function arvore(x,z){
+  if(lugar==='praia'){cil(.18,.3,4,0x9c7248,x,2,z);for(let i=0;i<5;i++){const f=caixa(2.2,.12,.6,0x2e9d56,x+Math.cos(i*1.26),4.1,z+Math.sin(i*1.26));f.rotation.y=-i*1.26}}
+  else{cil(.25,.35,1.6,0x8d6e49,x,.8,z);bola(1.4,0x3f9b45,x,2.6,z);bola(1,0x55b04f,x+.4,3.5,z)}
+  solidos.push({x,z,w:.4,d:.4});
+}
+
+function montar(){
+  const L=LUGARES[lugar];solidos=[];
+  cena=new THREE.Scene();cena.background=new THREE.Color(0x8ecdf5);cena.fog=new THREE.Fog(0x8ecdf5,45,110);
+  cena.add(new THREE.HemisphereLight(0xffffff,0x8a7a66,.75));
+  const sol=new THREE.DirectionalLight(0xffe2b8,.65);sol.position.set(20,30,10);cena.add(sol);
+  caixa(220,1,260,L.chao,15,-.5,-60);
+  for(const {a,b} of trechos){const w=Math.abs(b[0]-a[0]),d=Math.abs(b[1]-a[1]);caixa(w+7,.06,d+7,L.via,(a[0]+b[0])/2,.03,(a[1]+b[1])/2)}
+  for(const r of RUAS){
+    caixa(26,.08,6,0x4a5563,r.x,.06,r.z);
+    for(let i=-3;i<=3;i++)caixa(.55,.02,5,0xffffff,r.x+i*.95,.12,r.z);
+  }
+  let n=0;
+  for(let x=-36;x<=66;x+=9)for(let z=18;z>=-144;z-=9){
+    n=(n*73+29)%101;const r=n/101,d=distRota(x,z);
+    if(d<8||RUAS.some(q=>Math.abs(z-q.z)<7&&Math.abs(x-q.x)<18))continue;
+    if(lugar==='praia'&&x<-18)continue;
+    if(r<L.arvores)arvore(x,z);
+    else{
+      const h=3+(n%7),w=5,cor=L.predios[n%L.predios.length];
+      caixa(w,h,w,cor,x,h/2,z);caixa(w+.4,.3,w+.4,0xffffff,x,h+.15,z);
+      for(let y=1.4;y<h-.6;y+=1.6)caixa(w+.06,.7,w*.6,0xbfe3f7,x,y,z),caixa(w*.6,.7,w+.06,0xbfe3f7,x,y,z);
+      solidos.push({x,z,w:w/2,d:w/2});
+    }
+  }
+  if(lugar==='praia')caixa(60,.1,260,0x2aa6d9,-52,.05,-60);
+  const f=ROTA[ROTA.length-1];
+  caixa(10,4.5,5,0xc0392b,f[0],2.25,f[1]-7);caixa(2,2.6,.2,0x5d2a1a,f[0],1.3,f[1]-4.45);caixa(11,.5,6,0xffd54f,f[0],4.7,f[1]-7);
+  solidos.push({x:f[0],z:f[1]-7,w:5,d:2.5});
+  const nome=placa('🍽️ '+rest,640,128,60,'#fff');nome.position.set(f[0],6.2,f[1]-5);cena.add(nome);
+}
+
+function mostrar(id){document.querySelectorAll('.tela').forEach(t=>t.hidden=t.id!==id)}
+function falar(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
+function nota(f,q=0,dur=.18){if(!audio)return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+q;o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+dur)}
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{lugar=b.dataset.l;mostrar('comida')});
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rest=b.dataset.r;mostrar('regras')});
+document.querySelectorAll('[data-voltar]').forEach(b=>b.onclick=()=>mostrar('inicio'));
+
+function comecar(){
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
+  montar();
+  const mae=pessoa(0xe91e63,0x3d4a63,0x5a3420,1.1,true),pai=pessoa(0x1e88e5,0x424242,0x2b1b10,1.18),eu=pessoa(0xffb300,0x1565c0,0x3b2415,.85),cao=filhote();
+  const rm=placa('Mamãe e Papai',320,64,36,'#fff'),re=placa('Eu',96,64,36,'#fff');re.scale.multiplyScalar(.55);rm.scale.multiplyScalar(.7);cena.add(rm,re);
+  const itens=[];
+  for(let d=14;d<TOTAL-6;d+=14){const p=ponto(d),l=(d%28?1:-1)*1.6,sp=placa(COMIDAS[(d/14)%4|0],96,96,70);sp.userData.e=COMIDAS[(d/14)%4|0];sp.position.set(p.x-p.dz*l,1,p.z+p.dx*l);cena.add(sp);itens.push(sp)}
+  const carros=RUAS.flatMap((r,i)=>[[1,-1.4],[-1,1.4]].map(([dir,off],j)=>{
+    const g=new THREE.Group(),cor=[0xe53935,0x43a047,0x8e24aa,0xfb8c00][(i*2+j)%4];
+    caixa(2.8,.8,1.5,cor,0,.75,0,g);caixa(1.5,.65,1.4,0xbfe3f7,-.1,1.45,0,g);
+    for(const [x,z] of [[-.9,.75],[.9,.75],[-.9,-.75],[.9,-.75]])cil(.35,.35,.25,0x222222,x,.35,z,g).rotation.x=Math.PI/2;
+    g.position.set(r.x-dir*(6+j*5),0,r.z+off);cena.add(g);return{g,dir,r};
+  }));
+  s={mae,pai,eu,cao,rm,re,itens,carros,d:0,pos:{x:2.5,z:2},zona:'verde',longe:0,estrelas:0,perto:0,pegos:[],pausa:0,rua:0,ang:0};
+  eu.rotation.y=pai.rotation.y=mae.rotation.y=Math.PI;
+  soltar();mostrar('nenhuma');$('hud').hidden=false;jogando=true;antes=performance.now();
+  atualizar(0);desenhar();
+  falar('Vamos passear! Fique perto da mamãe e do papai.');requestAnimationFrame(quadro);
+}
+$('comecar').onclick=comecar;
+
+const joyEl=$('joy');let dedoId=null;
+function mover(e){const r=joyEl.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/50,y=(e.clientY-r.top-r.height/2)/50;const m=Math.max(1,Math.hypot(x,y));joy={x:x/m,y:y/m};$('pino').style.transform=`translate(${joy.x*45}px,${joy.y*45}px)`}
+function soltar(){dedoId=null;joy={x:0,y:0};$('pino').style.transform=''}
+joyEl.addEventListener('pointerdown',e=>{dedoId=e.pointerId;joyEl.setPointerCapture(e.pointerId);mover(e)});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===dedoId)mover(e)});
+joyEl.addEventListener('pointerup',soltar);joyEl.addEventListener('pointercancel',soltar);
+const teclas={};
+addEventListener('keydown',e=>{teclas[e.key]=1});addEventListener('keyup',e=>{teclas[e.key]=0});
+
+function terminar(ganhou){
+  jogando=false;$('hud').hidden=true;
+  if(ganhou){
+    mostrar('vitoria');$('msgV').textContent=`Você ficou perto e a família chegou ao ${rest}! ⭐ ${s.estrelas}`;$('premios').textContent=s.pegos.join(' ');
+    [523,659,784,1047,784,1047].forEach((f,i)=>nota(f,i*.16,.3));falar(`Parabéns! Você ficou perto. Vocês chegaram ao ${rest}!`);
+  }else{mostrar('fim');falar('O passeio acabou. Na próxima vez, fique perto.')}
+}
+
+function atualizar(dt){
+  const {pos,eu}=s;
+  let p=ponto(s.d);
+  // a câmera acompanha o sentido do caminho, girando devagar
+  const alvo=Math.atan2(p.dx,-p.dz);
+  s.ang+=Math.atan2(Math.sin(alvo-s.ang),Math.cos(alvo-s.ang))*Math.min(1,dt*1.8);
+  const fx=Math.sin(s.ang),fz=-Math.cos(s.ang);
+  const jx=joy.x+(teclas.ArrowRight?1:0)-(teclas.ArrowLeft?1:0),jy=joy.y+(teclas.ArrowDown?1:0)-(teclas.ArrowUp?1:0);
+  let mx=fx*-jy-fz*jx,mz=fz*-jy+fx*jx;
+  const m=Math.hypot(mx,mz);let vEu=0;
+  if(m>.15){
+    const k=Math.min(1,m)/m;mx*=k;mz*=k;vEu=VEL_EU*Math.min(1,m);
+    pos.x+=mx*VEL_EU*dt;pos.z+=mz*VEL_EU*dt;eu.rotation.y=Math.atan2(mx,mz);
+  }
+  for(const q of solidos){
+    const ox=q.w+.45-Math.abs(pos.x-q.x),oz=q.d+.45-Math.abs(pos.z-q.z);
+    if(ox>0&&oz>0){if(ox<oz)pos.x+=Math.sign(pos.x-q.x)*ox;else pos.z+=Math.sign(pos.z-q.z)*oz}
+  }
+
+  const dist=Math.hypot(pos.x-p.x,pos.z-p.z);
+  const zona=dist<VERDE?'verde':dist<AMARELO?'amarelo':'longe';
+  // antes de cada faixa os pais param e olham
+  const prox=RUAS[s.rua];
+  if(prox&&Math.abs(p.x-prox.x)<1&&p.z-prox.z<4.2&&p.z>prox.z){s.pausa=3;s.rua++;falar('Pare. Olhe para os dois lados. Atravesse junto.')}
+  let v=zona==='verde'?VEL_PAIS:zona==='amarelo'?VEL_PAIS*.4:0;
+  if(s.pausa>0){s.pausa-=dt;v=0}
+  s.d=Math.min(TOTAL,s.d+v*dt);p=ponto(s.d);
+
+  if(zona!==s.zona){
+    if(zona==='amarelo'&&s.zona==='verde'){falar('Volte para perto.');nota(440)}
+    if(zona==='longe')falar('Mamãe e papai estão chamando. Volte!');
+    s.zona=zona;
+  }
+  s.longe=zona==='longe'?s.longe+dt:0;
+  if(zona==='verde'){s.perto+=dt;if(s.perto>=6){s.perto=0;s.estrelas++;nota(880);nota(1175,.12)}}
+  s.itens=s.itens.filter(i=>{if(zona==='verde'&&Math.hypot(i.position.x-pos.x,i.position.z-pos.z)<1.3){s.pegos.push(i.userData.e);cena.remove(i);nota(660);return false}return true});
+
+  // carros param antes de quem está na faixa (nunca atropelam)
+  const gente=[pos,p];
+  for(const c of s.carros){
+    const espera=gente.some(g=>{const frente=(g.x-c.g.position.x)*c.dir;return Math.abs(g.z-c.r.z)<4.5&&frente>0&&frente<6});
+    if(!espera)c.g.position.x+=c.dir*5*dt;
+    if((c.g.position.x-c.r.x)*c.dir>12)c.g.position.x=c.r.x-c.dir*12;
+  }
+
+  eu.position.set(pos.x,0,pos.z);andar(eu,vEu,dt);
+  const lx=-p.dz*.65,lz=p.dx*.65;
+  s.mae.position.set(p.x-lx,0,p.z-lz);s.pai.position.set(p.x+lx,0,p.z+lz);
+  for(const g of [s.mae,s.pai]){g.rotation.y=v?Math.atan2(p.dx,p.dz):Math.atan2(pos.x-p.x,pos.z-p.z);andar(g,v,dt)}
+  const cx=pos.x-fz*1.1,cz=pos.z+fx*1.1,k=Math.min(1,dt*5);
+  s.cao.rotation.y=eu.rotation.y;
+  if(!dt)s.cao.position.set(cx,0,cz);
+  s.cao.position.x+=(cx-s.cao.position.x)*k;s.cao.position.z+=(cz-s.cao.position.z)*k;
+  s.rm.position.set(p.x,3.4,p.z);s.re.position.set(pos.x,2.5,pos.z);
+
+  camera.position.set(pos.x-fx*7.5,5.2,pos.z-fz*7.5);camera.lookAt(pos.x+fx*4,1.2,pos.z+fz*4);
+
+  $('placar').textContent=`⭐ ${s.estrelas}   🍟 ${s.pegos.length}`;
+  $('barra').firstChild.style.width=100*s.d/TOTAL+'%';
+  const [cor,txt]=s.longe?['#c62f2f',`🔴 Volte agora! ${Math.max(1,Math.ceil(ESPERA-s.longe))}`]:zona==='amarelo'?['#b97f00','🟡 Volte para perto.']:
+    s.pausa>0?['#2563a8','✋ Olhe para os dois lados. Atravesse junto.']:['#1f9d45','🟢 Muito bem! Você está perto.'];
+  $('aviso').style.background=cor;$('aviso').textContent=txt;
+  mapa(p);
+  if(s.longe>ESPERA)terminar(false);else if(s.d>=TOTAL&&zona==='verde')terminar(true);
+}
+
+const mg=$('mapa').getContext('2d');
+function mapa(p){
+  const E=5,P=(x,z)=>{const dx=x-s.pos.x,dz=z-s.pos.z,c=Math.cos(s.ang),n=Math.sin(s.ang);return[110+(dx*c+dz*n)*E,110+(-dx*n+dz*c)*E]};
+  mg.clearRect(0,0,220,220);
+  mg.strokeStyle='#8fa3b8';mg.lineWidth=14;mg.lineJoin='round';mg.beginPath();ROTA.forEach(([x,z],i)=>{const q=P(x,z);i?mg.lineTo(...q):mg.moveTo(...q)});mg.stroke();
+  const ponto2=(q,r,cor)=>{mg.fillStyle=cor;mg.beginPath();mg.arc(q[0],q[1],r,0,7);mg.fill()};
+  // se os pais estiverem fora do mapa, ficam na borda
+  let q=P(p.x,p.z);const d=Math.hypot(q[0]-110,q[1]-110);if(d>92)q=[110+(q[0]-110)*92/d,110+(q[1]-110)*92/d];
+  mg.strokeStyle='#2fd05a';mg.lineWidth=4;mg.beginPath();mg.arc(q[0],q[1],VERDE*E,0,7);mg.stroke();
+  ponto2(q,13,'#ff4f8b');ponto2([110,110],11,'#ffc107');
+}
+
+function desenhar(){renderer.render(cena,camera)}
+function quadro(agora){
+  if(!jogando)return;
+  const dt=Math.min(.05,(agora-antes)/1000);antes=agora;
+  atualizar(dt);
+  if(jogando){desenhar();requestAnimationFrame(quadro)}
+}
+</script>
+</body>
+</html>
